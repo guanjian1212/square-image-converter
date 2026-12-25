@@ -1,0 +1,1336 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>1:1 方图转换器 · 转为 1200 × 1200 JPG</title>
+<style>
+  :root {
+    --ink: #0d1730;
+    --muted: #5d6b88;
+    --faint: #8b96ad;
+    --line: rgba(17, 32, 68, 0.09);
+    --line-strong: rgba(17, 32, 68, 0.16);
+    --blue: #2563eb;
+    --blue-deep: #1d4ed8;
+    --green: #0c9b6c;
+    --green-soft: #e6f8f1;
+    --red: #d92d20;
+    --red-soft: #fff0ee;
+    --shadow: 0 24px 60px -24px rgba(23, 43, 99, 0.28), 0 2px 6px rgba(23, 43, 99, 0.05);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    color: var(--ink);
+    background: #f2f5fb;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  /* 背景光晕装饰 */
+  body::before,
+  body::after {
+    content: "";
+    position: fixed;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 0;
+  }
+  body::before {
+    width: 620px;
+    height: 620px;
+    top: -280px;
+    left: -180px;
+    background: radial-gradient(circle at 40% 40%, rgba(96, 165, 250, 0.42), rgba(96, 165, 250, 0) 68%);
+  }
+  body::after {
+    width: 680px;
+    height: 680px;
+    top: -220px;
+    right: -260px;
+    background: radial-gradient(circle at 50% 50%, rgba(45, 212, 191, 0.30), rgba(45, 212, 191, 0) 68%);
+  }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    width: min(920px, 100%);
+    margin: 0 auto;
+    padding: 36px 24px 56px;
+  }
+
+  /* ===== 顶栏 ===== */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .logo {
+    width: 52px;
+    height: 52px;
+    flex: none;
+    border-radius: 16px;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    background: linear-gradient(145deg, #3b82f6, #1d4ed8);
+    box-shadow: 0 12px 24px -10px rgba(37, 99, 235, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
+  .brand h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: 0.2px; line-height: 1.3; }
+  .brand p { margin: 4px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+  .local-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    flex: none;
+    padding: 8px 13px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.74);
+    border: 1px solid var(--line);
+    color: #3f4d6b;
+    font-size: 12.5px;
+    font-weight: 500;
+    white-space: nowrap;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+  .local-badge svg { width: 14px; height: 14px; color: var(--green); flex: none; }
+
+  /* ===== 主卡片 ===== */
+  .stage {
+    position: relative;
+    min-height: 452px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 30px;
+    border-radius: 28px;
+    background: rgba(255, 255, 255, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    box-shadow: var(--shadow);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+    overflow: hidden;
+  }
+
+  .view {
+    width: 100%;
+    animation: rise 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.55; }
+  }
+
+  /* ===== 上传区 ===== */
+  .dropzone {
+    width: 100%;
+    min-height: 390px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 36px 24px;
+    border: 1.5px dashed #b9c7e2;
+    border-radius: 22px;
+    background: linear-gradient(180deg, rgba(246, 249, 255, 0.92), rgba(255, 255, 255, 0.62));
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .dropzone:hover,
+  .dropzone:focus-visible {
+    border-color: var(--blue);
+    background: linear-gradient(180deg, #f3f8ff, #ffffff);
+    box-shadow: 0 0 0 5px rgba(37, 99, 235, 0.08), 0 18px 34px -26px rgba(37, 99, 235, 0.55);
+  }
+  .dz-orb {
+    width: 78px;
+    height: 78px;
+    margin-bottom: 16px;
+    border-radius: 24px;
+    display: grid;
+    place-items: center;
+    color: var(--blue);
+    background: linear-gradient(160deg, #ffffff, #e9f1ff);
+    border: 1px solid rgba(37, 99, 235, 0.18);
+    box-shadow: 0 14px 28px -14px rgba(37, 99, 235, 0.45), inset 0 1px 0 #ffffff;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+  }
+  .dz-orb svg { width: 34px; height: 34px; }
+  .dropzone:hover .dz-orb,
+  .dropzone:focus-visible .dz-orb {
+    transform: translateY(-3px);
+    box-shadow: 0 20px 32px -14px rgba(37, 99, 235, 0.55), inset 0 1px 0 #ffffff;
+  }
+  .dz-title {
+    font-size: 19px;
+    font-weight: 650;
+    line-height: 1.5;
+    text-align: center;
+    color: var(--ink);
+  }
+  .dz-link {
+    color: var(--blue);
+    margin-left: 3px;
+    text-decoration: underline;
+    text-decoration-color: rgba(37, 99, 235, 0.35);
+    text-underline-offset: 4px;
+  }
+  .dz-desc {
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 13.5px;
+    line-height: 1.65;
+    text-align: center;
+  }
+  .dz-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 20px;
+    padding: 7px 13px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid var(--line);
+    color: #44526f;
+    font-size: 12.5px;
+    font-weight: 500;
+    box-shadow: 0 4px 10px -8px rgba(23, 43, 99, 0.35);
+  }
+  .dz-tag .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--blue);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+  }
+
+  /* ===== 处理中 ===== */
+  .view-processing {
+    min-height: 390px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+  .spinner {
+    width: 54px;
+    height: 54px;
+    margin-bottom: 18px;
+    border-radius: 50%;
+    border: 4px solid #e3ebfa;
+    border-top-color: var(--blue);
+    animation: spin 0.8s linear infinite;
+  }
+  .view-processing h2 { margin: 0; font-size: 20px; font-weight: 700; }
+  .view-processing .processing-file {
+    margin: 8px 0 20px;
+    max-width: 420px;
+    color: var(--muted);
+    font-size: 13.5px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+  .flow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    color: var(--faint);
+    font-size: 12.5px;
+  }
+  .flow b {
+    font-weight: 600;
+    color: #48557a;
+    background: #f3f6fc;
+    padding: 5px 11px;
+    border-radius: 999px;
+  }
+  .flow i { display: inline-block; width: 18px; height: 1.5px; background: #cbd5e8; border-radius: 2px; }
+
+  /* ===== 提示态（比例不符 / 错误） ===== */
+  .notice-grid {
+    display: grid;
+    grid-template-columns: 248px minmax(0, 1fr);
+    gap: 30px;
+    align-items: center;
+  }
+  .notice-grid.no-thumb { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .notice-grid.no-thumb .notice-body { max-width: 560px; margin: 0 auto; text-align: center; }
+  .notice-grid.no-thumb .actions { justify-content: center; }
+
+  .thumb-card {
+    padding: 12px;
+    border-radius: 18px;
+    background: #f6f8fc;
+    border: 1px solid var(--line);
+  }
+  .thumb-frame {
+    aspect-ratio: 1 / 1;
+    border-radius: 12px;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    background: repeating-conic-gradient(#e9eef7 0% 25%, #f8fafd 0% 50%) 50% / 18px 18px;
+    border: 1px solid rgba(17, 32, 68, 0.05);
+  }
+  .thumb-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+  .thumb-caption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 0 2px;
+    font-size: 12.5px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .thumb-caption span:first-child { color: var(--ink); font-weight: 650; }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 11px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .status-pill svg { width: 13px; height: 13px; flex: none; }
+  .status-pill.danger { color: var(--red); background: var(--red-soft); }
+  .status-pill.warning { color: #b45309; background: #fff5e5; }
+
+  .fact-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: 4px 0 22px;
+  }
+  .fact {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: #f6f8fc;
+    border: 1px solid var(--line);
+    text-align: left;
+  }
+  .fact span { color: var(--muted); font-size: 12px; font-weight: 500; line-height: 1.4; }
+  .fact strong { color: var(--ink); font-size: 17px; font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; }
+  .fact small { color: var(--faint); font-size: 11.5px; line-height: 1.45; overflow-wrap: anywhere; }
+  .mode-badge {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #eaf1ff;
+    color: var(--blue-deep);
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .mode-badge[hidden] { display: none; }
+  .view-small .notice-tip {
+    margin: -10px 0 20px;
+    font-size: 12.5px;
+    line-height: 1.6;
+    text-align: left;
+  }
+  .view-small .view-actions { margin-top: 0; }
+
+  .notice-title {
+    margin: 14px 0 8px;
+    font-size: 27px;
+    font-weight: 750;
+    line-height: 1.32;
+    letter-spacing: 0.3px;
+  }
+  .notice-text {
+    margin: 0 0 8px;
+    color: #43516d;
+    font-size: 15px;
+    line-height: 1.78;
+  }
+  .notice-text strong { color: var(--ink); font-weight: 650; }
+  .notice-tip { margin: 0 0 22px; color: var(--muted); font-size: 13.5px; line-height: 1.6; }
+  .view-notice .actions { margin-top: 22px; }
+  .view-notice .notice-tip + .actions { margin-top: 0; }
+
+  /* ===== 成功态 ===== */
+  .success-banner {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 18px;
+    margin-bottom: 22px;
+    border-radius: 18px;
+    background: linear-gradient(90deg, #eafaf4, #f7fefb);
+    border: 1px solid rgba(12, 155, 108, 0.18);
+  }
+  .success-icon {
+    width: 40px;
+    height: 40px;
+    flex: none;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    color: #ffffff;
+    background: linear-gradient(145deg, #22c58b, #0c9b6c);
+    box-shadow: 0 8px 16px -8px rgba(12, 155, 108, 0.65);
+  }
+  .success-icon svg { width: 20px; height: 20px; }
+  .success-banner h2 { margin: 0; font-size: 18px; font-weight: 700; }
+  .success-banner p { margin: 3px 0 0; color: #3c5a52; font-size: 13.5px; line-height: 1.55; }
+
+  .result-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr);
+    gap: 26px;
+    align-items: start;
+  }
+  .preview-panel {
+    padding: 14px;
+    border-radius: 20px;
+    background: #f5f7fc;
+    border: 1px solid var(--line);
+  }
+  .panel-cap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+    padding: 0 2px;
+    color: #4a5875;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .cap-chip {
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid var(--line);
+    color: var(--blue);
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .preview-frame {
+    aspect-ratio: 1 / 1;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.06);
+    box-shadow: 0 12px 30px -20px rgba(15, 23, 42, 0.4);
+  }
+  .preview-frame img { width: 100%; height: 100%; display: block; object-fit: cover; }
+
+  .result-info { min-width: 0; display: flex; flex-direction: column; }
+  .meta-list { margin: 0 0 18px; border-top: 1px solid var(--line); }
+  .meta-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 2px;
+    border-bottom: 1px solid var(--line);
+  }
+  .meta-row dt { flex: none; color: var(--muted); font-size: 13.5px; line-height: 1.55; }
+  .meta-row dd {
+    margin: 0;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px 8px;
+    text-align: right;
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 650;
+    line-height: 1.55;
+  }
+  .meta-row dd small {
+    flex-basis: 100%;
+    color: var(--faint);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.5;
+  }
+  .size-ok {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--green-soft);
+    color: var(--green);
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .fname {
+    display: inline-block;
+    max-width: 100%;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  /* ===== 按钮 ===== */
+  .btn {
+    appearance: none;
+    -webkit-appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 13px 22px;
+    border: none;
+    border-radius: 14px;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.3;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn:active { transform: translateY(1px) scale(0.992); }
+  .btn:focus-visible { outline: 3px solid rgba(37, 99, 235, 0.35); outline-offset: 2px; }
+  .btn svg { width: 18px; height: 18px; flex: none; }
+  .btn.primary {
+    color: #ffffff;
+    background: linear-gradient(180deg, #3b82f6, #2563eb);
+    box-shadow: 0 14px 26px -12px rgba(37, 99, 235, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  }
+  .btn.primary:hover { background: linear-gradient(180deg, #2f78f5, #1d4ed8); box-shadow: 0 16px 30px -12px rgba(37, 99, 235, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.28); }
+  .btn.ghost {
+    color: #33415e;
+    background: #ffffff;
+    border: 1px solid var(--line-strong);
+    box-shadow: 0 2px 4px rgba(15, 23, 42, 0.03);
+  }
+  .btn.ghost:hover { background: #f8faff; border-color: #a9b8d4; }
+  .btn.big { padding: 15px 24px; border-radius: 16px; font-size: 15.5px; }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .actions-stack { flex-direction: column; gap: 10px; }
+  .actions-stack .btn { width: 100%; }
+  .fine-print {
+    margin: 13px 0 0;
+    color: var(--faint);
+    font-size: 12px;
+    line-height: 1.6;
+    text-align: center;
+  }
+
+  /* ===== 底部规则 ===== */
+  .rules {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 18px;
+  }
+  .rule {
+    padding: 16px 18px;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.68);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    box-shadow: 0 10px 26px -22px rgba(23, 43, 99, 0.35);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+  .rule .num {
+    display: block;
+    margin-bottom: 7px;
+    color: var(--blue);
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+  }
+  .rule h3 { margin: 0 0 4px; font-size: 14.5px; font-weight: 650; }
+  .rule p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.68; }
+
+  .footnote {
+    margin: 18px 0 0;
+    text-align: center;
+    color: var(--faint);
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
+  /* ===== 全屏拖拽遮罩 ===== */
+  .drop-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(236, 243, 255, 0.82);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.18s ease, visibility 0.18s ease;
+    pointer-events: none;
+  }
+  body.is-dragging .drop-overlay { opacity: 1; visibility: visible; }
+  .drop-overlay-inner {
+    padding: 44px 56px;
+    border-radius: 26px;
+    border: 2px dashed var(--blue);
+    background: #ffffff;
+    text-align: center;
+    box-shadow: var(--shadow);
+  }
+  .drop-overlay-inner svg { width: 42px; height: 42px; color: var(--blue); margin-bottom: 10px; }
+  .drop-overlay-inner div { font-size: 20px; font-weight: 700; }
+  .drop-overlay-inner span { display: block; margin-top: 6px; color: var(--muted); font-size: 13px; font-weight: 400; }
+
+  /* ===== 响应式 ===== */
+  @media (max-width: 780px) {
+    .app { padding: 22px 14px 40px; }
+    .topbar { flex-direction: column; align-items: flex-start; gap: 12px; margin-bottom: 18px; }
+    .logo { width: 46px; height: 46px; border-radius: 14px; font-size: 14.5px; }
+    .brand h1 { font-size: 20px; }
+    .brand p { font-size: 12.5px; }
+    .stage { padding: 18px; border-radius: 22px; min-height: 380px; }
+    .dropzone { min-height: 330px; padding: 28px 16px; border-radius: 18px; }
+    .dz-title { font-size: 17px; }
+    .dz-orb { width: 68px; height: 68px; border-radius: 21px; margin-bottom: 12px; }
+    .dz-orb svg { width: 30px; height: 30px; }
+    .view-processing { min-height: 330px; }
+
+    .rules { grid-template-columns: 1fr; gap: 10px; }
+    .rule { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: baseline; padding: 13px 16px; }
+    .rule .num { grid-row: span 2; margin: 0; font-size: 13px; }
+    .rule h3 { margin: 0 0 2px; }
+    .rule p { grid-column: 2; }
+
+    .notice-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; justify-items: center; }
+    .thumb-card { width: 100%; max-width: 224px; }
+    .notice-body { text-align: center; width: 100%; max-width: 440px; }
+    .notice-grid .actions { justify-content: center; }
+    .notice-title { font-size: 23px; margin-top: 12px; }
+    .notice-text { font-size: 14.5px; }
+    .fact { padding: 10px 12px; }
+    .fact strong { font-size: 15.5px; }
+    .view-small .notice-tip { text-align: center; }
+
+    .result-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+    .preview-panel { max-width: 400px; margin: 0 auto; width: 100%; }
+    .success-banner { align-items: flex-start; padding: 13px 14px; }
+    .drop-overlay-inner { padding: 34px 28px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<main class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">1:1</div>
+      <div>
+        <h1>1:1 方图转换器</h1>
+        <p>1:1 图片转 JPG（小于 2 MB）；不足 1200 × 1200 且超 2 MB 的图保持原分辨率</p>
+      </div>
+    </div>
+    <span class="local-badge">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+      本地处理 · 图片不上传
+    </span>
+  </header>
+
+  <section class="stage" id="stage" aria-live="polite"></section>
+
+  <section class="rules" aria-label="处理规则">
+    <div class="rule">
+      <span class="num">01</span>
+      <h3>检查比例</h3>
+      <p>宽高完全相等才继续；否则提示「请提供 1 比 1 的图片」，不生成文件。</p>
+    </div>
+    <div class="rule">
+      <span class="num">02</span>
+      <h3>分辨率与大小</h3>
+      <p>小于 1200 × 1200 且不超过 2 MB：不转换，提示分辨率与文件大小；超过 2 MB：保持原分辨率转为 JPG。</p>
+    </div>
+    <div class="rule">
+      <span class="num">03</span>
+      <h3>转换与压缩</h3>
+      <p>达到 1200 × 1200 的方图统一转为 1200 × 1200 的 JPG；所有导出均自动压缩至严格小于 2 MB。</p>
+    </div>
+  </section>
+
+  <p class="footnote">全部处理都在你的浏览器本地完成，图片不会离开这台设备。</p>
+</main>
+
+<!-- 全屏拖拽提示 -->
+<div class="drop-overlay" id="dropOverlay" aria-hidden="true">
+  <div class="drop-overlay-inner">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>
+    <div>松开鼠标，导入图片</div>
+    <span>仅接受 1:1 正方形图片</span>
+  </div>
+</div>
+
+<input type="file" id="fileInput" accept="image/*" hidden>
+
+<script>
+(function () {
+  'use strict';
+
+  var TARGET = 1200;
+  // 从严判定：按 1 MB = 1,000,000 字节计算，2 MB = 2,000,000 字节
+  var SIZE_LIMIT = 2000000;
+  var START_Q = 0.95;
+  var MIN_Q = 0.10;
+  var Q_STEP = 0.05;
+
+  var stage = document.getElementById('stage');
+  var fileInput = document.getElementById('fileInput');
+
+  var runId = 0;
+  var state = { view: 'idle' };
+  var previewUrl = null; // 原图 objectURL（仅用于在页面上展示）
+  var resultUrl = null;  // 结果 JPG objectURL
+  var resultBlob = null;
+
+  /* ===== 内联图标 ===== */
+  var ICON_UPLOAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 16.5v-9"/><path d="M8.5 11l3.5-3.5 3.5 3.5"/></svg>';
+  var ICON_WARN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5"/><path d="M12 16.5h.01"/></svg>';
+  var ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  var ICON_DOWNLOAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11l4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg>';
+  var ICON_REFRESH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 10-2.3 6.3"/><path d="M20 5v6h-6"/></svg>';
+
+  /* ===== 小工具函数 ===== */
+  function escapeHTML(str) {
+    return String(str).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+
+  function formatSize(n) {
+    if (n >= 1024 * 1024) return (n / 1024 / 1024).toFixed(2) + ' MB';
+    if (n >= 1024) return (n / 1024).toFixed(1) + ' KB';
+    return n + ' B';
+  }
+
+  function gcd(a, b) {
+    a = Math.abs(a);
+    b = Math.abs(b);
+    while (b) { var t = a % b; a = b; b = t; }
+    return a || 1;
+  }
+
+  // 只在约分后数字较小时展示比例，否则返回 null（改述为相差像素数）
+  function simpleRatio(w, h) {
+    var g = gcd(w, h);
+    var a = w / g;
+    var b = h / g;
+    if (a <= 32 && b <= 32) return a + ' : ' + b;
+    return null;
+  }
+
+  function makeOutputName(name, size) {
+    var base = String(name || '').replace(/\\/g, '/').split('/').pop().replace(/\.[^.]+$/, '').trim();
+    if (!base) base = 'image';
+    if (base.length > 80) base = base.slice(0, 80);
+    return base + '_' + size + 'x' + size + '.jpg';
+  }
+
+  function isImageLike(file) {
+    if (file.type && file.type.indexOf('image/') === 0) return true;
+    return /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif|svg)$/i.test(file.name || '');
+  }
+
+  function cleanupUrls() {
+    if (previewUrl) { try { URL.revokeObjectURL(previewUrl); } catch (e) {} previewUrl = null; }
+    if (resultUrl) { try { URL.revokeObjectURL(resultUrl); } catch (e) {} resultUrl = null; }
+    resultBlob = null;
+  }
+
+  function waitPaint() {
+    return new Promise(function (resolve) { setTimeout(resolve, 30); });
+  }
+
+  /* ===== 图片解码（自动处理 EXIF 方向） ===== */
+  async function decodeImage(file) {
+    if (typeof createImageBitmap === 'function') {
+      var optsList = [{ imageOrientation: 'from-image' }, undefined];
+      for (var i = 0; i < optsList.length; i++) {
+        try {
+          var bmp = optsList[i] ? await createImageBitmap(file, optsList[i]) : await createImageBitmap(file);
+          return {
+            source: bmp,
+            width: bmp.width,
+            height: bmp.height,
+            close: (function (b) {
+              return function () { try { if (b && typeof b.close === 'function') b.close(); } catch (e) {} };
+            })(bmp)
+          };
+        } catch (e) { /* 尝试下一种方式 */ }
+      }
+    }
+
+    var url = URL.createObjectURL(file);
+    try {
+      var img = await new Promise(function (resolve, reject) {
+        var el = new Image();
+        el.onload = function () { resolve(el); };
+        el.onerror = function () { reject(new Error('image decode failed')); };
+        el.src = url;
+      });
+      return {
+        source: img,
+        width: img.naturalWidth || img.width,
+        height: img.naturalHeight || img.height,
+        close: function () { try { URL.revokeObjectURL(url); } catch (e) {} }
+      };
+    } catch (e) {
+      try { URL.revokeObjectURL(url); } catch (e2) {}
+      throw e;
+    }
+  }
+
+  function canvasToJpeg(canvas, quality) {
+    return new Promise(function (resolve, reject) {
+      canvas.toBlob(function (blob) {
+        if (!blob) { reject(new Error('JPEG encode failed')); return; }
+        resolve(blob);
+      }, 'image/jpeg', quality);
+    });
+  }
+
+  /* ===== 视图模板 ===== */
+  function idleHTML() {
+    return '' +
+      '<div class="view view-idle">' +
+        '<div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="拖拽或点击选择一张图片">' +
+          '<div class="dz-orb">' + ICON_UPLOAD + '</div>' +
+          '<div class="dz-title">拖拽图片到这里，或<span class="dz-link">点击选择图片</span></div>' +
+          '<div class="dz-desc">支持 JPG、PNG、WebP 等常见格式，也可以直接粘贴剪贴板里的图片</div>' +
+          '<div class="dz-tag"><span class="dot"></span>仅接受 1:1 正方形图片</div>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function processingHTML() {
+    return '' +
+      '<div class="view view-processing" role="status">' +
+        '<div class="spinner" aria-hidden="true"></div>' +
+        '<h2>正在处理图片…</h2>' +
+        '<p class="processing-file" id="processingName"></p>' +
+        '<div class="flow"><b>检查比例与分辨率</b><i></i><b>缩放至 1200 × 1200</b><i></i><b>压缩为 JPG</b></div>' +
+      '</div>';
+  }
+
+  function noticeHTML(kind) {
+    var isReject = kind === 'rejected';
+    return '' +
+      '<div class="view view-notice" role="alert">' +
+        '<div class="notice-grid' + (isReject ? '' : ' no-thumb') + '">' +
+          (isReject ?
+            '<div class="thumb-card">' +
+              '<div class="thumb-frame"><img id="rejectThumb" alt="上传的非 1:1 图片预览"></div>' +
+              '<div class="thumb-caption"><span id="rejectDims"></span><span id="rejectRatio"></span></div>' +
+            '</div>' : '') +
+          '<div class="notice-body">' +
+            '<div class="status-pill danger">' + ICON_WARN + (isReject ? '比例不符合要求' : '处理未完成') + '</div>' +
+            '<h2 class="notice-title" id="noticeTitle"></h2>' +
+            '<p class="notice-text" id="noticeText"></p>' +
+            (isReject ? '<p class="notice-tip">请将图片裁剪为 1:1 正方形后重新上传。</p>' : '') +
+            '<div class="actions">' +
+              '<button type="button" class="btn primary" data-action="pick">' + ICON_REFRESH + '重新选择图片</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function smallHTML() {
+    return '' +
+      '<div class="view view-notice view-small" role="alert">' +
+        '<div class="notice-grid">' +
+          '<div class="thumb-card">' +
+            '<div class="thumb-frame"><img id="smallThumb" alt="上传的图片预览"></div>' +
+            '<div class="thumb-caption"><span id="smallDims"></span><span id="smallSizeCaption"></span></div>' +
+          '</div>' +
+          '<div class="notice-body">' +
+            '<div class="status-pill warning">' + ICON_WARN + '分辨率不足 · 未转换</div>' +
+            '<h2 class="notice-title">图片分辨率不足，未进行转换</h2>' +
+            '<p class="notice-text">当前图片小于 1200 × 1200 像素，且文件大小未超过 2 MB，本次没有进行转换。请提供分辨率不低于 1200 × 1200 的 1:1 图片。</p>' +
+            '<div class="fact-row">' +
+              '<div class="fact"><span>图片分辨率</span><strong id="smallDimsFact"></strong></div>' +
+              '<div class="fact"><span>文件大小</span><strong id="smallSizeFact"></strong><small id="smallSizeBytes"></small></div>' +
+            '</div>' +
+            '<p class="notice-tip">提示：小于 1200 × 1200 但文件超过 2 MB 的 1:1 图片，会保持原分辨率压缩为 JPG。</p>' +
+            '<div class="actions view-actions">' +
+              '<button type="button" class="btn primary" data-action="pick">' + ICON_REFRESH + '重新选择图片</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function successHTML() {
+    return '' +
+      '<div class="view view-success">' +
+        '<div class="success-banner">' +
+          '<div class="success-icon">' + ICON_CHECK + '</div>' +
+          '<div>' +
+            '<h2>转换完成</h2>' +
+            '<p id="successSummary"></p>' +
+          '</div>' +
+        '</div>' +
+        '<div class="result-grid">' +
+          '<div class="preview-panel">' +
+            '<div class="panel-cap"><span>输出预览</span><span class="cap-chip" id="capChip">1200 × 1200 · JPG</span></div>' +
+            '<div class="preview-frame"><img id="resultImg" alt="转换后的 1200 × 1200 JPG 预览"></div>' +
+          '</div>' +
+          '<div class="result-info">' +
+            '<dl class="meta-list">' +
+              '<div class="meta-row"><dt>输出尺寸</dt><dd><span id="outDims"></span><span class="mode-badge" id="outModeBadge" hidden>保持原分辨率</span></dd></div>' +
+              '<div class="meta-row"><dt>文件格式</dt><dd>JPG（image/jpeg）</dd></div>' +
+              '<div class="meta-row"><dt>文件大小</dt><dd><span id="sizeMain"></span><span class="size-ok">小于 2 MB</span><small id="sizeSub"></small></dd></div>' +
+              '<div class="meta-row"><dt>JPG 质量</dt><dd><span id="qualityText"></span></dd></div>' +
+              '<div class="meta-row"><dt>保存文件名</dt><dd><span id="outName" class="fname"></span></dd></div>' +
+              '<div class="meta-row"><dt>原始图片</dt><dd><span id="origName" class="fname"></span><small id="origSub"></small></dd></div>' +
+            '</dl>' +
+            '<div class="actions actions-stack">' +
+              '<a class="btn primary big" id="downloadLink" href="#" download>' + ICON_DOWNLOAD + '下载 JPG 图片</a>' +
+              '<button type="button" class="btn ghost" data-action="pick">' + ICON_REFRESH + '换一张图片</button>' +
+            '</div>' +
+            '<p class="fine-print">透明区域（如有）已填充为白色 · 图片仅在本机处理，不会上传</p>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+  }
+
+  /* ===== 渲染与绑定 ===== */
+  function render() {
+    var s = state;
+
+    if (s.view === 'idle') {
+      stage.innerHTML = idleHTML();
+    } else if (s.view === 'processing') {
+      stage.innerHTML = processingHTML();
+      var pn = stage.querySelector('#processingName');
+      if (pn) pn.textContent = '正在检查「' + s.name + '」';
+    } else if (s.view === 'rejected') {
+      stage.innerHTML = noticeHTML('rejected');
+      fillRejected(s.info);
+    } else if (s.view === 'small') {
+      stage.innerHTML = smallHTML();
+      fillSmall(s.info);
+    } else if (s.view === 'error') {
+      stage.innerHTML = noticeHTML('error');
+      var t = stage.querySelector('#noticeTitle');
+      var m = stage.querySelector('#noticeText');
+      if (t) t.textContent = s.title;
+      if (m) m.textContent = s.message;
+    } else if (s.view === 'success') {
+      stage.innerHTML = successHTML();
+      fillSuccess(s);
+    }
+
+    bindView();
+  }
+
+  function bindView() {
+    var dz = stage.querySelector('#dropzone');
+    if (dz) {
+      dz.addEventListener('click', openPicker);
+      dz.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openPicker();
+        }
+      });
+    }
+    var pickBtns = stage.querySelectorAll('[data-action="pick"]');
+    for (var i = 0; i < pickBtns.length; i++) {
+      pickBtns[i].addEventListener('click', openPicker);
+    }
+  }
+
+  function appendStrong(parent, text) {
+    var el = document.createElement('strong');
+    el.textContent = text;
+    parent.appendChild(el);
+  }
+
+  function fillRejected(info) {
+    var thumb = stage.querySelector('#rejectThumb');
+    if (thumb) thumb.src = previewUrl;
+    var dims = stage.querySelector('#rejectDims');
+    if (dims) dims.textContent = info.w + ' × ' + info.h;
+    var ratio = stage.querySelector('#rejectRatio');
+    if (ratio) ratio.textContent = info.ratioLabel ? ('长宽比 ' + info.ratioLabel) : ('相差 ' + Math.abs(info.w - info.h) + ' px');
+
+    var title = stage.querySelector('#noticeTitle');
+    // 固定提示文案，严格按需求输出
+    title.textContent = '请提供 1 比 1 的图片';
+
+    var text = stage.querySelector('#noticeText');
+    text.textContent = '';
+    text.appendChild(document.createTextNode('当前上传的图片为 '));
+    appendStrong(text, info.w + ' × ' + info.h + ' 像素');
+    if (info.ratioLabel) {
+      text.appendChild(document.createTextNode('，长宽比为 '));
+      appendStrong(text, info.ratioLabel);
+      text.appendChild(document.createTextNode('，不是 1:1 正方形，因此没有生成导出文件。'));
+    } else {
+      text.appendChild(document.createTextNode('，宽高不相等（相差 '));
+      appendStrong(text, Math.abs(info.w - info.h) + ' 像素');
+      text.appendChild(document.createTextNode('），不是 1:1 正方形，因此没有生成导出文件。'));
+    }
+  }
+
+  function fillSmall(info) {
+    var thumb = stage.querySelector('#smallThumb');
+    if (thumb) thumb.src = previewUrl;
+
+    var dimsText = info.w + ' × ' + info.h + ' 像素';
+    var sizeText = formatSize(info.size);
+    var bytesText = info.size.toLocaleString('en-US') + ' 字节';
+
+    var captionDims = stage.querySelector('#smallDims');
+    if (captionDims) captionDims.textContent = info.w + ' × ' + info.h;
+    var captionSize = stage.querySelector('#smallSizeCaption');
+    if (captionSize) captionSize.textContent = sizeText;
+
+    var dimsFact = stage.querySelector('#smallDimsFact');
+    if (dimsFact) dimsFact.textContent = dimsText;
+    var sizeFact = stage.querySelector('#smallSizeFact');
+    if (sizeFact) sizeFact.textContent = sizeText;
+    var sizeBytes = stage.querySelector('#smallSizeBytes');
+    if (sizeBytes) sizeBytes.textContent = bytesText;
+  }
+
+  function fillSuccess(s) {
+    var outW = s.outputWidth;
+    var outH = s.outputHeight;
+
+    var img = stage.querySelector('#resultImg');
+    if (img) {
+      img.src = resultUrl;
+      img.alt = '转换后的 ' + outW + ' × ' + outH + ' JPG 预览';
+    }
+
+    var summary = stage.querySelector('#successSummary');
+    if (summary) {
+      summary.textContent = s.keptOriginal
+        ? '已保持原分辨率 ' + outW + ' × ' + outH + ' 生成 JPG，大小 ' + formatSize(s.outputSize) + '，小于 2 MB。'
+        : '已生成 1200 × 1200 的正方形 JPG，大小 ' + formatSize(s.outputSize) + '，小于 2 MB。';
+    }
+
+    var capChip = stage.querySelector('#capChip');
+    if (capChip) capChip.textContent = outW + ' × ' + outH + ' · JPG';
+
+    var outDims = stage.querySelector('#outDims');
+    if (outDims) outDims.textContent = outW + ' × ' + outH + ' px';
+
+    var outModeBadge = stage.querySelector('#outModeBadge');
+    if (outModeBadge) outModeBadge.hidden = !s.keptOriginal;
+
+    var sizeMain = stage.querySelector('#sizeMain');
+    if (sizeMain) sizeMain.textContent = formatSize(s.outputSize);
+
+    var sizeSub = stage.querySelector('#sizeSub');
+    if (sizeSub) {
+      sizeSub.textContent = s.outputSize.toLocaleString('en-US') + ' 字节 · 上限 2,000,000 字节';
+    }
+
+    var quality = stage.querySelector('#qualityText');
+    if (quality) {
+      var qPct = Math.round(s.usedQ * 100);
+      quality.textContent = s.usedQ >= START_Q - 1e-9
+        ? '95%（默认高清）'
+        : qPct + '%（已自动降低质量以满足 2 MB 上限）';
+    }
+
+    var outName = stage.querySelector('#outName');
+    if (outName) { outName.textContent = s.outputName; outName.title = s.outputName; }
+
+    var origName = stage.querySelector('#origName');
+    if (origName) { origName.textContent = s.original.name; origName.title = s.original.name; }
+
+    var origSub = stage.querySelector('#origSub');
+    if (origSub) {
+      origSub.textContent = s.original.w + ' × ' + s.original.h + ' px · ' + formatSize(s.original.size);
+    }
+
+    var dl = stage.querySelector('#downloadLink');
+    if (dl) {
+      dl.href = resultUrl;
+      dl.download = s.outputName;
+    }
+  }
+
+  /* ===== 核心流程 ===== */
+  function openPicker() {
+    try { fileInput.value = ''; } catch (e) {}
+    fileInput.click();
+  }
+
+  async function handleFile(file) {
+    var myRun = ++runId;
+    cleanupUrls();
+
+    if (!file) return;
+
+    var fileName = String(file.name || '').trim() || '图片';
+
+    if (!isImageLike(file)) {
+      state = {
+        view: 'error',
+        title: '这不是一张图片',
+        message: '「' + fileName + '」不是支持的图片文件。请选择 JPG、PNG、WebP 等格式的图片。'
+      };
+      render();
+      return;
+    }
+
+    state = { view: 'processing', name: fileName };
+    render();
+    await waitPaint();
+    if (myRun !== runId) return;
+
+    var decoded = null;
+    var localPreview = null;
+
+    try {
+      decoded = await decodeImage(file);
+      if (myRun !== runId) { decoded.close(); return; }
+
+      var w = decoded.width;
+      var h = decoded.height;
+      if (!w || !h) throw new Error('invalid image dimensions');
+
+      localPreview = URL.createObjectURL(file);
+
+      /* 1. 比例检查：宽高必须完全相等（1:1） */
+      if (w !== h) {
+        if (myRun !== runId) { URL.revokeObjectURL(localPreview); return; }
+        previewUrl = localPreview;
+        state = {
+          view: 'rejected',
+          info: { w: w, h: h, ratioLabel: simpleRatio(w, h) }
+        };
+        decoded.close();
+        render();
+        return;
+      }
+
+      /* 2. 分辨率下限检查：
+         - 小于 1200 × 1200 且文件不超过 2 MB → 不转换，提示实际分辨率与文件大小
+         - 小于 1200 × 1200 但文件超过 2 MB → 继续转换，并保持原分辨率
+         - 达到 1200 × 1200 → 统一输出 1200 × 1200 */
+      var belowTarget = (w < TARGET || h < TARGET);
+      if (belowTarget && file.size <= SIZE_LIMIT) {
+        if (myRun !== runId) { URL.revokeObjectURL(localPreview); return; }
+        previewUrl = localPreview;
+        state = {
+          view: 'small',
+          info: { w: w, h: h, size: file.size }
+        };
+        decoded.close();
+        render();
+        return;
+      }
+
+      var keepOriginal = belowTarget;              // 此处为 true 时，file.size > SIZE_LIMIT
+      var outSize = keepOriginal ? w : TARGET;     // 已确认 w === h，输出仍为正方形
+
+      /* 3. 按输出边长绘制到画布，白底填充透明区域 */
+      var canvas = document.createElement('canvas');
+      canvas.width = outSize;
+      canvas.height = outSize;
+      var ctx = canvas.getContext('2d', { alpha: false });
+      if (!ctx) throw new Error('canvas 2d context unavailable');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, outSize, outSize);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(decoded.source, 0, 0, outSize, outSize);
+      decoded.close();
+      decoded = null;
+
+      /* 4. 导出 JPG，并逐级降低质量直到严格小于 2 MB */
+      var blob = null;
+      var usedQ = START_Q;
+      for (var q = START_Q; q >= MIN_Q - 1e-9; q -= Q_STEP) {
+        var candidate = await canvasToJpeg(canvas, q);
+        if (candidate.type && candidate.type !== 'image/jpeg') {
+          throw new Error('JPEG export not supported');
+        }
+        if (candidate.size < SIZE_LIMIT) {
+          blob = candidate;
+          usedQ = Math.round(q * 100) / 100;
+          break;
+        }
+      }
+
+      if (myRun !== runId) {
+        URL.revokeObjectURL(localPreview);
+        return;
+      }
+
+      if (!blob) {
+        URL.revokeObjectURL(localPreview);
+        state = {
+          view: 'error',
+          title: '未能压缩到 2 MB 以内',
+          message: '这张图片细节过于复杂，在保持 ' + outSize + ' × ' + outSize + ' 分辨率的前提下无法压缩到 2 MB 以内。请换一张图片重试。'
+        };
+        render();
+        return;
+      }
+
+      previewUrl = localPreview;
+      resultBlob = blob;
+      resultUrl = URL.createObjectURL(blob);
+
+      state = {
+        view: 'success',
+        usedQ: usedQ,
+        keptOriginal: keepOriginal,
+        outputWidth: outSize,
+        outputHeight: outSize,
+        original: { name: fileName, size: file.size, w: w, h: h },
+        outputName: makeOutputName(fileName, outSize),
+        outputSize: blob.size
+      };
+      render();
+
+    } catch (err) {
+      if (decoded) { try { decoded.close(); } catch (e) {} }
+      if (localPreview) { try { URL.revokeObjectURL(localPreview); } catch (e) {} }
+      if (myRun !== runId) return;
+      if (window.console && console.warn) console.warn('[方图转换器] 处理失败：', err);
+      state = {
+        view: 'error',
+        title: '无法读取这张图片',
+        message: '图片可能已损坏、体积过大或格式不受支持。请换一张 JPG、PNG 或 WebP 图片重试。'
+      };
+      render();
+    }
+  }
+
+  /* ===== 事件绑定 ===== */
+  fileInput.addEventListener('change', function () {
+    var files = fileInput.files;
+    var f = files && files.length ? files[0] : null;
+    try { fileInput.value = ''; } catch (e) {}
+    if (f) handleFile(f);
+  });
+
+  // 拖拽：整个窗口都可接收
+  var dragDepth = 0;
+  function hasFiles(e) {
+    var dt = e.dataTransfer;
+    if (!dt) return false;
+    var types = dt.types;
+    if (!types) return false;
+    for (var i = 0; i < types.length; i++) {
+      if (types[i] === 'Files') return true;
+    }
+    return false;
+  }
+  window.addEventListener('dragenter', function (e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dragDepth++;
+    document.body.classList.add('is-dragging');
+  });
+  window.addEventListener('dragover', function (e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    try { e.dataTransfer.dropEffect = 'copy'; } catch (err) {}
+  });
+  window.addEventListener('dragleave', function (e) {
+    if (!hasFiles(e)) return;
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) document.body.classList.remove('is-dragging');
+  });
+  window.addEventListener('drop', function (e) {
+    var dt = e.dataTransfer;
+    if (!dt || !dt.files || !dt.files.length) return;
+    e.preventDefault();
+    dragDepth = 0;
+    document.body.classList.remove('is-dragging');
+    var list = Array.prototype.slice.call(dt.files);
+    var picked = null;
+    for (var i = 0; i < list.length; i++) {
+      if (isImageLike(list[i])) { picked = list[i]; break; }
+    }
+    if (!picked) picked = list[0];
+    if (picked) handleFile(picked);
+  });
+  window.addEventListener('dragend', function () {
+    dragDepth = 0;
+    document.body.classList.remove('is-dragging');
+  });
+
+  // 粘贴剪贴板图片
+  window.addEventListener('paste', function (e) {
+    var cd = e.clipboardData;
+    if (!cd || !cd.items) return;
+    for (var i = 0; i < cd.items.length; i++) {
+      var item = cd.items[i];
+      if (item.kind === 'file' && item.type && item.type.indexOf('image/') === 0) {
+        var f = item.getAsFile();
+        if (f) {
+          e.preventDefault();
+          handleFile(f);
+          break;
+        }
+      }
+    }
+  });
+
+  window.addEventListener('pagehide', cleanupUrls);
+
+  /* ===== 启动 ===== */
+  render();
+})();
+</script>
+</body>
+</html>
